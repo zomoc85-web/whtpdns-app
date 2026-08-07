@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>우리집</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --paper: #FAF6EF;
+    --paper-2: #F3EDE0;
+    --ink: #332B22;
+    --ink-soft: #786F5E;
+    --line: #E6DCC8;
+    --sage: #6B8A5E;
+    --sage-bg: #E7EEE1;
+    --sage-deep: #3F5636;
+    --clay: #B26350;
+    --clay-bg: #F3E2DC;
+    --clay-deep: #7A3F30;
+    --blue: #52738F;
+    --blue-bg: #E1E9EF;
+    --blue-deep: #2E4457;
+    --gold: #D4A94F;
+  }
+  html, body { height: 100%; background: var(--paper-2); }
+  body {
+    font-family: 'Pretendard', -apple-system, sans-serif;
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  #app {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  header {
+    padding: 28px 20px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  header .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+  }
+  header h1 {
+    font-family: 'Gowun Batang', serif;
+    font-size: 26px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  main {
+    flex: 1;
+    padding: 20px 20px 100px;
+    overflow-y: auto;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-family: 'Gowun Batang', serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .muted { color: var(--ink-soft); font-size: 13px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .pill.sage { background: var(--sage-bg); color: var(--sage-deep); }
+  .pill.clay { background: var(--clay-bg); color: var(--clay-deep); }
+  .pill.blue { background: var(--blue-bg); color: var(--blue-deep); }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+  }
+  .avatar.me { background: var(--sage-bg); color: var(--sage-deep); }
+  .avatar.spouse { background: var(--clay-bg); color: var(--clay-deep); }
+
+  /* dashboard */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat {
+    background: var(--paper-2);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .stat .num { font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .stat .lbl { font-size: 12px; color: var(--ink-soft); }
+
+  .list-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .list-item:last-child { border-bottom: none; }
+  .list-item .main-txt { flex: 1; font-size: 14px; }
+  .list-item .sub-txt { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .done .main-txt { text-decoration: line-through; color: var(--ink-soft); }
+
+  input[type=checkbox] {
+    width: 20px; height: 20px; accent-color: var(--sage);
+    flex-shrink: 0;
+  }
+
+  /* tabs */
+  nav.tabbar {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 480px;
+    background: #fff;
+    border-top: 1px solid var(--line);
+    display: flex;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  nav.tabbar button {
+    flex: 1;
+    background: none; border: none;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 0;
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-family: 'Pretendard', sans-serif;
+    cursor: pointer;
+  }
+  nav.tabbar button svg { width: 20px; height: 20px; }
+  nav.tabbar button.active { color: var(--ink); }
+  nav.tabbar button.active svg { stroke: var(--sage); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .fab {
+    position: fixed;
+    bottom: 78px;
+    right: calc(50% - 240px + 20px);
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  @media (max-width: 480px) {
+    .fab { right: 20px; }
+  }
+
+  /* form sheet */
+  .sheet-overlay {
+    position: fixed; inset: 0;
+    background: rgba(51,43,34,0.4);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  .sheet-overlay.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 480px;
+    background: var(--paper);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .sheet h2 {
+    font-family: 'Gowun Batang', serif;
+    font-size: 18px;
+    margin-bottom: 16px;
+  }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 6px;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: 'Pretendard', sans-serif;
+    background: #fff;
+    color: var(--ink);
+  }
+  .seg { display: flex; gap: 8px; }
+  .seg button {
+    flex: 1;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .seg button.sel { border-color: var(--sage); color: var(--sage-deep); background: var(--sage-bg); }
+
+  .btn-primary {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    background: var(--ink);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .btn-ghost {
+    width: 100%;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: none;
+    color: var(--ink-soft);
+    font-size: 13px;
+    margin-top: 8px;
+    cursor: pointer;
+  }
+
+  /* calendar */
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .cal-grid .dow { font-size: 11px; color: var(--ink-soft); padding-bottom: 6px; }
+  .cal-day {
+    aspect-ratio: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 10px;
+    font-size: 12px;
+    cursor: pointer;
+    position: relative;
+  }
+  .cal-day.today { background: var(--paper-2); font-weight: 700; }
+  .cal-day.sel { background: var(--blue-bg); color: var(--blue-deep); font-weight: 700; }
+  .cal-day .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--blue); margin-top: 2px; }
+  .cal-day.empty { visibility: hidden; }
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav button { background: none; border: none; font-size: 16px; padding: 4px 10px; cursor: pointer; color: var(--ink-soft); }
+
+  .empty-state { text-align: center; padding: 30px 10px; color: var(--ink-soft); font-size: 13px; }
+
+  .wish-item {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .wish-item.ready { border-color: var(--gold); background: #FBF3E1; }
+  .wish-title { font-size: 15px; font-weight: 600; }
+  .wish-price { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  .wish-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .wish-person { flex: 1; }
+  .wish-person .who-lbl { font-size: 11px; color: var(--ink-soft); margin-bottom: 4px; }
+  .stars { display: flex; gap: 3px; }
+  .stars button {
+    background: none; border: none; padding: 0; cursor: pointer;
+    font-size: 17px; line-height: 1; color: var(--line);
+  }
+  .stars button.on { color: var(--gold); }
+  .approve-row { display: flex; gap: 8px; margin-top: 10px; }
+  .approve-btn {
+    flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fff; font-size: 12px; font-weight: 600; color: var(--ink-soft); cursor: pointer;
+  }
+  .approve-btn.on { border-color: var(--sage); background: var(--sage-bg); color: var(--sage-deep); }
+  .ready-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; color: var(--clay-deep);
+    background: var(--clay-bg); padding: 3px 9px; border-radius: 999px;
+    margin-top: 8px;
+  }
+  .stat-grid.three { grid-template-columns: repeat(3, 1fr); }
+
+  .whoami-bar {
+    display: flex; gap: 8px; padding: 12px 20px 0;
+  }
+  .whoami-bar button {
+    flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fff; font-size: 12px; color: var(--ink-soft); cursor: pointer;
+  }
+  .whoami-bar button.sel.me { border-color: var(--sage); color: var(--sage-deep); background: var(--sage-bg); }
+  .whoami-bar button.sel.spouse { border-color: var(--clay); color: var(--clay-deep); background: var(--clay-bg); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="eyebrow" id="today-label">오늘</div>
+    <h1>우리집</h1>
+  </header>
+
+  <div class="whoami-bar">
+    <button id="who-me" onclick="setWho('me')">문은주</button>
+    <button id="who-spouse" onclick="setWho('spouse')">조세운</button>
+  </div>
+
+  <main>
+    <!-- HOME -->
+    <div class="view active" id="view-home">
+      <div class="card">
+        <div class="card-title">오늘의 우리집</div>
+        <div class="stat-grid three">
+          <div class="stat">
+            <div class="lbl">이번 달 지출</div>
+            <div class="num" id="home-month-total">0원</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">남은 할일</div>
+            <div class="num" id="home-todo-count">0개</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">구매 가능</div>
+            <div class="num" id="home-wish-ready">0개</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">다가오는 일정</div>
+        <div id="home-events"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">오늘 할일</div>
+        <div id="home-todos"></div>
+      </div>
+    </div>
+
+    <!-- TODO -->
+    <div class="view" id="view-todo">
+      <div class="card">
+        <div class="card-title">할일 · 집안일</div>
+        <div class="seg" style="margin-bottom:12px;">
+          <button class="filt sel" data-f="all" onclick="setTodoFilter('all')">전체</button>
+          <button class="filt" data-f="me" onclick="setTodoFilter('me')">문은주</button>
+          <button class="filt" data-f="spouse" onclick="setTodoFilter('spouse')">조세운</button>
+        </div>
+        <div id="todo-list"></div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="view" id="view-cal">
+      <div class="card">
+        <div class="cal-nav">
+          <button onclick="calShift(-1)">‹</button>
+          <div class="card-title" id="cal-month-label" style="margin:0;"></div>
+          <button onclick="calShift(1)">›</button>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <div class="card">
+        <div class="card-title" id="cal-sel-label">일정</div>
+        <div id="cal-events"></div>
+      </div>
+    </div>
+
+    <!-- WISHLIST -->
+    <div class="view" id="view-wish">
+      <div class="card">
+        <div class="card-title">위시리스트</div>
+        <div class="muted" style="margin-bottom:12px;">각자 우선순위를 매기고, 둘 다 찬성하면 구매 가능으로 바뀌어요.</div>
+        <div id="wish-list"></div>
+      </div>
+    </div>
+
+    <!-- MONEY -->
+    <div class="view" id="view-money">
+      <div class="card">
+        <div class="card-title">이번 달 가계부</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="lbl">총 지출</div><div class="num" id="money-total">0원</div></div>
+          <div class="stat"><div class="lbl">건수</div><div class="num" id="money-count">0건</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">내역</div>
+        <div id="money-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <button class="fab" onclick="openAdd()">+</button>
+
+  <nav class="tabbar">
+    <button class="tab active" data-v="home" onclick="showView('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
+      홈
+    </button>
+    <button class="tab" data-v="todo" onclick="showView('todo')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg>
+      할일
+    </button>
+    <button class="tab" data-v="cal" onclick="showView('cal')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      캘린더
+    </button>
+    <button class="tab" data-v="wish" onclick="showView('wish')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.4-9.5-8.8C.7 7.8 2 4.5 5.2 4c2-.3 3.7.8 4.8 2.4C11.1 4.8 12.8 3.7 14.8 4c3.2.5 4.5 3.8 2.7 7.2C15 15.6 12 20 12 20z"/></svg>
+      위시
+    </button>
+    <button class="tab" data-v="money" onclick="showView('money')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5c0-1.4 1.3-2.5 3-2.5s3 1 3 2.2c0 2.8-6 1.3-6 4.1 0 1.3 1.3 2.2 3 2.2s3-1 3-2.4"/></svg>
+      가계부
+    </button>
+  </nav>
+</div>
+
+<div class="sheet-overlay" id="sheet-overlay">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCGFMITlGOeY9hMZNZ5qCHpZ9Unwr4JCrc",
+  authDomain: "haha-27bf6.firebaseapp.com",
+  projectId: "haha-27bf6",
+  storageBucket: "haha-27bf6.firebasestorage.app",
+  messagingSenderId: "267552184576",
+  appId: "1:267552184576:web:2ef42799b8827bf139bbe5"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const docRef = db.collection('wurijip').doc('shared');
+
+let state = { expenses: [], todos: [], events: [], wishlist: [] };
+let who = localStorage_fallback_who();
+let todoFilter = 'all';
+let calCursor = new Date();
+let calSelDate = fmtDate(new Date());
+
+function localStorage_fallback_who(){ return 'me'; }
+
+function fmtDate(d){
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), dd = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${dd}`;
+}
+function fmtMoney(n){ return Math.round(n).toLocaleString('ko-KR') + '원'; }
+const NAMES = { me: '문은주', spouse: '조세운' };
+function personLabel(k){ return NAMES[k] || k; }
+function personInitial(k){ return NAMES[k] ? NAMES[k][0] : '?'; }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+async function loadAll(){
+  docRef.onSnapshot((snap)=>{
+    const data = snap.exists ? snap.data() : {};
+    state.expenses = data.expenses || [];
+    state.todos = data.todos || [];
+    state.events = data.events || [];
+    state.wishlist = data.wishlist || [];
+    renderAll();
+  }, (err)=>{
+    console.error('Firestore 연결 오류', err);
+    alert('데이터를 불러오지 못했어요. 인터넷 연결을 확인해주세요.');
+  });
+}
+async function save(key){
+  try { await docRef.set({ [key]: state[key] }, { merge: true }); }
+  catch(err){ console.error('저장 실패', err); alert('저장에 실패했어요. 다시 시도해주세요.'); }
+}
+
+function setWho(w){
+  who = w;
+  document.getElementById('who-me').classList.toggle('sel', w==='me');
+  document.getElementById('who-me').classList.toggle('me', w==='me');
+  document.getElementById('who-spouse').classList.toggle('sel', w==='spouse');
+  document.getElementById('who-spouse').classList.toggle('spouse', w==='spouse');
+}
+
+function showView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.tabbar .tab').forEach(b=>b.classList.toggle('active', b.dataset.v===v));
+}
+
+function setTodoFilter(f){
+  todoFilter = f;
+  document.querySelectorAll('.filt').forEach(b=>b.classList.toggle('sel', b.dataset.f===f));
+  renderTodos();
+}
+
+/* ---------- RENDER ---------- */
+function renderAll(){
+  renderHome();
+  renderMoney();
+  renderTodos();
+  renderCalendar();
+  renderWish();
+}
+
+function renderHome(){
+  const now = new Date();
+  const ym = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const monthTotal = state.expenses.filter(e=>e.date.startsWith(ym)).reduce((s,e)=>s+e.amount,0);
+  document.getElementById('home-month-total').textContent = fmtMoney(monthTotal);
+  document.getElementById('home-todo-count').textContent = state.todos.filter(t=>!t.done).length + '개';
+  document.getElementById('home-wish-ready').textContent = state.wishlist.filter(w=>w.approved.me && w.approved.spouse && !w.purchased).length + '개';
+
+  const todayStr = fmtDate(now);
+  const upcoming = state.events.filter(e=>e.date>=todayStr).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
+  const evWrap = document.getElementById('home-events');
+  evWrap.innerHTML = upcoming.length ? upcoming.map(e=>`
+    <div class="list-item">
+      <div class="pill blue">${e.date.slice(5)}</div>
+      <div class="main-txt">${escapeHtml(e.title)}</div>
+    </div>`).join('') : '<div class="empty-state">예정된 일정이 없어요.</div>';
+
+  const todays = state.todos.filter(t=>!t.done).slice(0,4);
+  const twrap = document.getElementById('home-todos');
+  twrap.innerHTML = todays.length ? todays.map(t=>`
+    <div class="list-item">
+      <input type="checkbox" onchange="toggleTodo('${t.id}')">
+      <div class="main-txt">${escapeHtml(t.text)}</div>
+      <span class="avatar ${t.assignee}">${personInitial(t.assignee)}</span>
+    </div>`).join('') : '<div class="empty-state">할일을 모두 끝냈어요.</div>';
+}
+
+function renderMoney(){
+  const now = new Date();
+  const ym = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const monthExp = state.expenses.filter(e=>e.date.startsWith(ym)).sort((a,b)=>b.date.localeCompare(a.date));
+  const total = monthExp.reduce((s,e)=>s+e.amount,0);
+  document.getElementById('money-total').textContent = fmtMoney(total);
+  document.getElementById('money-count').textContent = monthExp.length + '건';
+  const list = document.getElementById('money-list');
+  list.innerHTML = monthExp.length ? monthExp.map(e=>`
+    <div class="list-item">
+      <span class="avatar ${e.payer}">${personInitial(e.payer)}</span>
+      <div style="flex:1;">
+        <div class="main-txt">${escapeHtml(e.category)}${e.memo?' · '+escapeHtml(e.memo):''}</div>
+        <div class="sub-txt">${e.date}</div>
+      </div>
+      <div style="font-weight:600; font-size:14px;">${fmtMoney(e.amount)}</div>
+      <button class="btn-ghost" style="width:auto; margin:0; padding:6px 10px; font-size:12px;" onclick="deleteExpense('${e.id}')">삭제</button>
+    </div>`).join('') : '<div class="empty-state">이번 달 지출 내역이 없어요.</div>';
+}
+
+function renderTodos(){
+  let items = state.todos;
+  if (todoFilter !== 'all') items = items.filter(t=>t.assignee===todoFilter);
+  items = [...items].sort((a,b)=> (a.done - b.done) || b.createdAt - a.createdAt);
+  const list = document.getElementById('todo-list');
+  list.innerHTML = items.length ? items.map(t=>`
+    <div class="list-item ${t.done?'done':''}">
+      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTodo('${t.id}')">
+      <div class="main-txt">${escapeHtml(t.text)}</div>
+      <span class="avatar ${t.assignee}">${personInitial(t.assignee)}</span>
+      <button class="btn-ghost" style="width:auto; margin:0; padding:6px 10px; font-size:12px;" onclick="deleteTodo('${t.id}')">삭제</button>
+    </div>`).join('') : '<div class="empty-state">할일이 없어요. + 버튼으로 추가해보세요.</div>';
+}
+
+function renderCalendar(){
+  const y = calCursor.getFullYear(), m = calCursor.getMonth();
+  document.getElementById('cal-month-label').textContent = `${y}년 ${m+1}월`;
+  const first = new Date(y, m, 1);
+  const startDow = first.getDay();
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const todayStr = fmtDate(new Date());
+  const dows = ['일','월','화','수','목','금','토'];
+  let html = dows.map(d=>`<div class="dow">${d}</div>`).join('');
+  for (let i=0;i<startDow;i++) html += `<div class="cal-day empty"></div>`;
+  for (let d=1; d<=daysInMonth; d++){
+    const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const hasEv = state.events.some(e=>e.date===dateStr);
+    const cls = ['cal-day'];
+    if (dateStr===todayStr) cls.push('today');
+    if (dateStr===calSelDate) cls.push('sel');
+    html += `<div class="${cls.join(' ')}" onclick="calSelect('${dateStr}')">${d}${hasEv?'<div class="dot"></div>':''}</div>`;
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+
+  document.getElementById('cal-sel-label').textContent = calSelDate.slice(5).replace('-','월 ') + '일 일정';
+  const dayEvents = state.events.filter(e=>e.date===calSelDate).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const evList = document.getElementById('cal-events');
+  evList.innerHTML = dayEvents.length ? dayEvents.map(e=>`
+    <div class="list-item">
+      <div class="pill blue">${e.time||'종일'}</div>
+      <div style="flex:1;">
+        <div class="main-txt">${escapeHtml(e.title)}</div>
+        ${e.memo?`<div class="sub-txt">${escapeHtml(e.memo)}</div>`:''}
+      </div>
+      <button class="btn-ghost" style="width:auto; margin:0; padding:6px 10px; font-size:12px;" onclick="deleteEvent('${e.id}')">삭제</button>
+    </div>`).join('') : '<div class="empty-state">이 날은 일정이 없어요.</div>';
+}
+
+function renderWish(){
+  const list = document.getElementById('wish-list');
+  if (!state.wishlist.length){
+    list.innerHTML = '<div class="empty-state">위시리스트가 비어있어요. + 버튼으로 갖고 싶은 걸 추가해보세요.</div>';
+    return;
+  }
+  const sorted = [...state.wishlist].sort((a,b)=>{
+    const ready = (x)=> x.approved.me && x.approved.spouse && !x.purchased ? 1 : 0;
+    if (ready(b)-ready(a) !== 0) return ready(b)-ready(a);
+    return (b.priority.me + b.priority.spouse) - (a.priority.me + a.priority.spouse);
+  });
+  list.innerHTML = sorted.map(w=>{
+    const isReady = w.approved.me && w.approved.spouse;
+    return `
+    <div class="wish-item ${isReady?'ready':''}">
+      <div class="wish-title">${escapeHtml(w.title)}</div>
+      ${w.price ? `<div class="wish-price">${fmtMoney(w.price)}</div>` : ''}
+      ${w.memo ? `<div class="wish-price">${escapeHtml(w.memo)}</div>` : ''}
+      <div class="wish-row">
+        <div class="wish-person">
+          <div class="who-lbl">${personLabel('me')} 우선순위</div>
+          <div class="stars">${starButtons(w.id,'me',w.priority.me)}</div>
+        </div>
+        <div class="wish-person">
+          <div class="who-lbl">${personLabel('spouse')} 우선순위</div>
+          <div class="stars">${starButtons(w.id,'spouse',w.priority.spouse)}</div>
+        </div>
+      </div>
+      <div class="approve-row">
+        <button class="approve-btn ${w.approved.me?'on':''}" onclick="toggleApprove('${w.id}','me')">${personLabel('me')} ${w.approved.me?'찬성함':'찬성하기'}</button>
+        <button class="approve-btn ${w.approved.spouse?'on':''}" onclick="toggleApprove('${w.id}','spouse')">${personLabel('spouse')} ${w.approved.spouse?'찬성함':'찬성하기'}</button>
+      </div>
+      ${isReady ? `<div class="ready-badge">구매 가능</div>` : ''}
+      <button class="btn-ghost" style="margin-top:8px;" onclick="deleteWish('${w.id}')">삭제</button>
+    </div>`;
+  }).join('');
+}
+function starButtons(id, person, val){
+  let html = '';
+  for (let i=1;i<=3;i++){
+    html += `<button class="${i<=val?'on':''}" onclick="setPriority('${id}','${person}',${i})">★</button>`;
+  }
+  return html;
+}
+async function setPriority(id, person, val){
+  const w = state.wishlist.find(x=>x.id===id);
+  if (!w) return;
+  w.priority[person] = (w.priority[person]===val) ? 0 : val;
+  await save('wishlist');
+  renderWish(); renderHome();
+}
+async function toggleApprove(id, person){
+  const w = state.wishlist.find(x=>x.id===id);
+  if (!w) return;
+  w.approved[person] = !w.approved[person];
+  await save('wishlist');
+  renderWish(); renderHome();
+}
+
+function calShift(n){
+  calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth()+n, 1);
+  renderCalendar();
+}
+function calSelect(d){ calSelDate = d; renderCalendar(); }
+
+/* ---------- ACTIONS ---------- */
+async function toggleTodo(id){
+  const t = state.todos.find(x=>x.id===id);
+  if (!t) return;
+  t.done = !t.done;
+  await save('todos');
+  renderAll();
+}
+async function deleteTodo(id){
+  state.todos = state.todos.filter(t=>t.id!==id);
+  await save('todos');
+  renderAll();
+}
+async function deleteExpense(id){
+  state.expenses = state.expenses.filter(e=>e.id!==id);
+  await save('expenses');
+  renderAll();
+}
+async function deleteWish(id){
+  state.wishlist = state.wishlist.filter(w=>w.id!==id);
+  await save('wishlist');
+  renderAll();
+}
+async function deleteEvent(id){
+  state.events = state.events.filter(e=>e.id!==id);
+  await save('events');
+  renderAll();
+}
+
+function escapeHtml(s){
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+/* ---------- ADD SHEET ---------- */
+function openAdd(){
+  const activeView = document.querySelector('.tabbar .tab.active').dataset.v;
+  const map = { home: 'todo', money: 'money', todo: 'todo', cal: 'event', wish: 'wish' };
+  renderSheet(map[activeView] || 'todo');
+}
+
+function renderSheet(kind){
+  const overlay = document.getElementById('sheet-overlay');
+  const sheet = document.getElementById('sheet');
+  let html = '';
+  if (kind === 'money'){
+    html = `
+      <h2>지출 추가</h2>
+      <div class="field"><label>금액</label><input type="number" id="f-amount" placeholder="0" inputmode="numeric"></div>
+      <div class="field"><label>분류</label><input type="text" id="f-category" placeholder="식비, 생활용품, 공과금 등"></div>
+      <div class="field"><label>메모 (선택)</label><input type="text" id="f-memo" placeholder="메모"></div>
+      <div class="field"><label>날짜</label><input type="date" id="f-date" value="${fmtDate(new Date())}"></div>
+      <div class="field"><label>결제한 사람</label>
+        <div class="seg"><button class="seg-payer sel" data-p="me" onclick="pickSeg(this,'seg-payer')">문은주</button><button class="seg-payer" data-p="spouse" onclick="pickSeg(this,'seg-payer')">조세운</button></div>
+      </div>
+      <button class="btn-primary" onclick="submitExpense()">저장</button>
+      <button class="btn-ghost" onclick="closeSheet()">취소</button>`;
+  } else if (kind === 'todo'){
+    html = `
+      <h2>할일 추가</h2>
+      <div class="field"><label>할일</label><input type="text" id="f-text" placeholder="예) 분리수거 하기"></div>
+      <div class="field"><label>담당</label>
+        <div class="seg"><button class="seg-assignee sel" data-p="me" onclick="pickSeg(this,'seg-assignee')">문은주</button><button class="seg-assignee" data-p="spouse" onclick="pickSeg(this,'seg-assignee')">조세운</button></div>
+      </div>
+      <button class="btn-primary" onclick="submitTodo()">저장</button>
+      <button class="btn-ghost" onclick="closeSheet()">취소</button>`;
+  } else if (kind === 'wish'){
+    html = `
+      <h2>위시리스트 추가</h2>
+      <div class="field"><label>물건 이름</label><input type="text" id="f-wtitle" placeholder="예) 로봇청소기"></div>
+      <div class="field"><label>가격 (선택)</label><input type="number" id="f-wprice" placeholder="0" inputmode="numeric"></div>
+      <div class="field"><label>메모 (선택)</label><input type="text" id="f-wmemo" placeholder="브랜드나 이유 등"></div>
+      <button class="btn-primary" onclick="submitWish()">저장</button>
+      <button class="btn-ghost" onclick="closeSheet()">취소</button>`;
+  } else {
+    html = `
+      <h2>일정 추가</h2>
+      <div class="field"><label>제목</label><input type="text" id="f-title" placeholder="예) 부모님 댁 방문"></div>
+      <div class="field"><label>날짜</label><input type="date" id="f-edate" value="${calSelDate}"></div>
+      <div class="field"><label>시간 (선택)</label><input type="time" id="f-etime"></div>
+      <div class="field"><label>메모 (선택)</label><input type="text" id="f-ememo" placeholder="메모"></div>
+      <button class="btn-primary" onclick="submitEvent()">저장</button>
+      <button class="btn-ghost" onclick="closeSheet()">취소</button>`;
+  }
+  sheet.innerHTML = html;
+  overlay.classList.add('open');
+}
+function pickSeg(btn, group){
+  document.querySelectorAll('.'+group).forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel');
+}
+function closeSheet(){ document.getElementById('sheet-overlay').classList.remove('open'); }
+
+async function submitExpense(){
+  const amount = parseFloat(document.getElementById('f-amount').value);
+  const category = document.getElementById('f-category').value.trim();
+  if (!amount || !category) return;
+  const memo = document.getElementById('f-memo').value.trim();
+  const date = document.getElementById('f-date').value || fmtDate(new Date());
+  const payer = document.querySelector('.seg-payer.sel').dataset.p;
+  state.expenses.push({ id: uid(), amount, category, memo, date, payer });
+  await save('expenses');
+  closeSheet(); renderAll();
+}
+async function submitTodo(){
+  const text = document.getElementById('f-text').value.trim();
+  if (!text) return;
+  const assignee = document.querySelector('.seg-assignee.sel').dataset.p;
+  state.todos.push({ id: uid(), text, assignee, done: false, createdAt: Date.now() });
+  await save('todos');
+  closeSheet(); renderAll();
+}
+async function submitEvent(){
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) return;
+  const date = document.getElementById('f-edate').value || calSelDate;
+  const time = document.getElementById('f-etime').value;
+  const memo = document.getElementById('f-ememo').value.trim();
+  state.events.push({ id: uid(), title, date, time, memo });
+  calSelDate = date;
+  await save('events');
+  closeSheet(); renderAll();
+}
+
+async function submitWish(){
+  const title = document.getElementById('f-wtitle').value.trim();
+  if (!title) return;
+  const price = parseFloat(document.getElementById('f-wprice').value) || 0;
+  const memo = document.getElementById('f-wmemo').value.trim();
+  state.wishlist.push({
+    id: uid(), title, price, memo, addedBy: who, date: fmtDate(new Date()),
+    priority: { me: 0, spouse: 0 },
+    approved: { me: false, spouse: false },
+    purchased: false
+  });
+  await save('wishlist');
+  closeSheet(); renderAll();
+}
+
+document.getElementById('sheet-overlay').addEventListener('click', (e)=>{
+  if (e.target.id === 'sheet-overlay') closeSheet();
+});
+document.getElementById('today-label').textContent = new Date().toLocaleDateString('ko-KR', { month:'long', day:'numeric', weekday:'long' });
+setWho('me');
+loadAll();
+</script>
+</body>
+</html>
